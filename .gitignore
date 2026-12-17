@@ -1,0 +1,10 @@
+# Secrets & local environment
+.env
+.env.*
+.env.local
+
+# Generated outputs & caches
+out/
+__pycache__/
+*.py[cod]
+.DS_Store

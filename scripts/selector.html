@@ -1,0 +1,1244 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Nano Banana Studio — 交互式多区域标注</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --panel: #171a21;
+      --panel-2: #13161c;
+      --border: #2a2f3a;
+      --text: #e6e9ef;
+      --muted: #9aa3b2;
+      --accent: #f5c542;
+      --accent-hover: #ffd666;
+      --blue: #2563eb;
+      --blue-soft: rgba(37, 99, 235, 0.16);
+      --danger: #ef4444;
+      --success: #22c55e;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      overflow: hidden;
+    }
+
+    .app {
+      display: flex;
+      flex-direction: column;
+      height: 100vh;
+    }
+
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 0;
+    }
+
+    .badge {
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .badge-mask {
+      background: rgba(37, 99, 235, 0.2);
+      color: #60a5fa;
+      border: 1px solid rgba(96, 165, 250, 0.45);
+    }
+
+    .badge-redbox {
+      background: rgba(239, 68, 68, 0.18);
+      color: #ff6b6b;
+      border: 1px solid rgba(239, 68, 68, 0.45);
+    }
+
+    .meta {
+      font-size: 13px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .meta strong {
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .toolbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 10px;
+      padding: 8px 18px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      flex-shrink: 0;
+      user-select: none;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .divider {
+      width: 1px;
+      height: 22px;
+      background: var(--border);
+      margin: 0 2px;
+    }
+
+    button {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 7px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, border-color 0.15s, opacity 0.15s;
+    }
+
+    button:hover:not(:disabled) {
+      background: #222733;
+      border-color: #3c4354;
+    }
+
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    button.active {
+      background: rgba(37, 99, 235, 0.2);
+      border-color: #60a5fa;
+      color: #93c5fd;
+    }
+
+    button.danger {
+      color: #ff8080;
+    }
+
+    button.danger:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.15);
+      border-color: var(--danger);
+    }
+
+    .slider-wrap, .toggle-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      font-size: 12px;
+      color: var(--muted);
+      cursor: pointer;
+    }
+
+    .slider-wrap input[type="range"] {
+      width: 92px;
+      accent-color: #60a5fa;
+      cursor: pointer;
+    }
+
+    .toggle-wrap input[type="checkbox"] {
+      width: 14px;
+      height: 14px;
+      accent-color: #60a5fa;
+      cursor: pointer;
+    }
+
+    .workspace {
+      position: relative;
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+      overflow: hidden;
+      min-height: 0;
+      background-image:
+        linear-gradient(45deg, #151820 25%, transparent 25%),
+        linear-gradient(-45deg, #151820 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #151820 75%),
+        linear-gradient(-45deg, transparent 75%, #151820 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    .canvas-stage {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      max-width: 100%;
+      max-height: 100%;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+      border: 1px solid var(--border);
+      background: #000;
+    }
+
+    #viewCanvas {
+      display: block;
+      max-width: calc(100vw - 40px);
+      max-height: calc(100vh - 245px);
+      width: auto;
+      height: auto;
+      cursor: crosshair;
+      touch-action: none;
+    }
+
+    /* Codex-style floating overlays layer aligned 1:1 with displayed canvas */
+    .region-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .region-tag {
+      position: absolute;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      max-width: 240px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(24, 27, 34, 0.92);
+      border: 1px solid rgba(96, 165, 250, 0.75);
+      color: #f1f5f9;
+      font-size: 11px;
+      line-height: 1.4;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translateY(-100%);
+      margin-top: -4px;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .region-tag .num {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 18px;
+      height: 16px;
+      padding: 0 4px;
+      border-radius: 999px;
+      background: var(--blue);
+      color: #fff;
+      font-weight: 700;
+      font-size: 10px;
+      flex-shrink: 0;
+    }
+
+    .region-tag .txt {
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .region-tag.empty .txt {
+      color: var(--muted);
+      font-style: italic;
+    }
+
+    /* Codex-style dark floating comment capsule */
+    .comment-popover {
+      position: fixed;
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 8px 6px 14px;
+      width: min(360px, calc(100vw - 24px));
+      border-radius: 999px;
+      background: #23262e;
+      border: 1px solid #3b4252;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55);
+      z-index: 60;
+    }
+
+    .comment-popover.visible {
+      display: flex;
+    }
+
+    .comment-popover .pill-num {
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: var(--blue);
+      color: #fff;
+      font-size: 11px;
+      font-weight: 700;
+      flex-shrink: 0;
+    }
+
+    .comment-popover input {
+      flex: 1;
+      min-width: 0;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: #f8fafc;
+      font-size: 13px;
+    }
+
+    .comment-popover input::placeholder {
+      color: #8b94a5;
+    }
+
+    .icon-btn {
+      width: 28px;
+      height: 28px;
+      padding: 0;
+      border-radius: 999px;
+      justify-content: center;
+      flex-shrink: 0;
+      font-size: 13px;
+    }
+
+    .icon-btn.confirm {
+      background: #4b5563;
+      border-color: transparent;
+      color: #fff;
+    }
+
+    .icon-btn.confirm:hover:not(:disabled) {
+      background: var(--blue);
+    }
+
+    .icon-btn.del {
+      background: transparent;
+      border-color: transparent;
+      color: #9aa3b2;
+    }
+
+    .icon-btn.del:hover:not(:disabled) {
+      background: rgba(239, 68, 68, 0.18);
+      color: #ff8080;
+    }
+
+    /* Bottom Codex-style Global Description Composer */
+    .composer-wrap {
+      padding: 10px 18px 12px;
+      background: var(--panel);
+      border-top: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .composer-box {
+      max-width: 920px;
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      padding: 10px 12px 10px 14px;
+      border-radius: 14px;
+      background: #101319;
+      border: 1px solid #2f3644;
+      transition: border-color 0.15s;
+    }
+
+    .composer-box:focus-within {
+      border-color: #60a5fa;
+    }
+
+    #globalPrompt {
+      width: 100%;
+      min-height: 40px;
+      max-height: 92px;
+      resize: none;
+      background: transparent;
+      border: none;
+      outline: none;
+      color: var(--text);
+      font-family: inherit;
+      font-size: 13.5px;
+      line-height: 1.5;
+    }
+
+    #globalPrompt::placeholder {
+      color: #6b7280;
+    }
+
+    .composer-footer {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .composer-status {
+      font-size: 12px;
+      color: var(--muted);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .composer-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .submit-pill {
+      padding: 6px 14px;
+      border-radius: 999px;
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #111318;
+      font-weight: 600;
+      font-size: 13px;
+    }
+
+    .submit-pill:hover:not(:disabled) {
+      background: var(--accent-hover);
+      border-color: var(--accent-hover);
+    }
+
+    .overlay {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      background: rgba(15, 17, 21, 0.88);
+      backdrop-filter: blur(4px);
+      z-index: 100;
+    }
+
+    .overlay.visible {
+      display: flex;
+    }
+
+    .card {
+      width: min(440px, 90vw);
+      padding: 26px 28px;
+      border-radius: 12px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      text-align: center;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.5);
+    }
+
+    .card h2 { font-size: 18px; margin-bottom: 10px; }
+    .card p { font-size: 13px; color: var(--muted); line-height: 1.6; }
+
+    .status-dot {
+      display: inline-block;
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      margin-right: 6px;
+      vertical-align: middle;
+    }
+
+    .status-ok { background: var(--success); }
+    .status-err { background: var(--danger); }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <header>
+      <div class="brand">
+        <span id="modeBadge" class="badge badge-mask">加载中...</span>
+        <span id="metaInfo" class="meta">正在加载图像...</span>
+      </div>
+      <div class="meta">
+        快捷键：B 框选批注 · P 画笔 · ⌘/Ctrl+Z 撤销 · ⌘/Ctrl+Enter 提交
+      </div>
+    </header>
+
+    <div class="toolbar">
+      <div class="tool-group">
+        <button id="btnBox" title="拉框并添加区域批注 (B)">▭ 框选批注 (B)</button>
+        <button id="btnBrush" title="自由画笔涂抹 (P)">✎ 画笔 (P)</button>
+        <button id="btnEraser" title="橡皮擦 (E)" style="display: none;">⌫ 橡皮擦 (E)</button>
+
+        <div class="divider"></div>
+
+        <label class="slider-wrap" id="sizeWrap">
+          <span id="sizeLabel">画笔粗细</span>
+          <input id="sizeSlider" type="range" min="4" max="200" value="40" />
+          <span id="sizeVal" style="min-width: 40px;">40px</span>
+        </label>
+
+        <div class="divider" id="lockDivider"></div>
+
+        <label class="toggle-wrap" id="lockWrap" title="开启后使用 Hard Mask 绝对锁定未选区像素；关闭后允许全局风格/背景调整">
+          <input id="chkLockBg" type="checkbox" checked />
+          <span>锁定未选区域 (Hard Mask)</span>
+        </label>
+
+        <label class="toggle-wrap" id="centerWrap" style="display: none;" title="勾选后将抠出的主体居中并留均匀透明边距；不勾选则保持主体在原画布中的位置与比例">
+          <input id="chkCenter" type="checkbox" />
+          <span>居中输出独立素材</span>
+        </label>
+      </div>
+
+      <div class="tool-group">
+        <button id="btnUndo" title="撤销 (⌘/Ctrl+Z)" disabled>↶ 撤销</button>
+        <button id="btnClear" title="清空所有选区" disabled>✕ 清空</button>
+        <button id="btnCancel" class="danger">取消</button>
+      </div>
+    </div>
+
+    <main class="workspace">
+      <div class="canvas-stage" id="canvasStage">
+        <canvas id="viewCanvas"></canvas>
+        <div class="region-layer" id="regionLayer"></div>
+      </div>
+    </main>
+
+    <div class="composer-wrap">
+      <div class="composer-box">
+        <textarea
+          id="globalPrompt"
+          rows="2"
+          placeholder="对整张图片的全局描述或统一要求（例如：保持 Canva 扁平排版、提升至 2K 商业印刷质感...）"
+        ></textarea>
+        <div class="composer-footer">
+          <div id="statusText" class="composer-status">准备就绪</div>
+          <div class="composer-actions">
+            <button id="btnSubmit" class="submit-pill" disabled>↑ 确认提交</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Codex-style floating per-region comment popover -->
+  <div id="commentPopover" class="comment-popover">
+    <span id="popoverNum" class="pill-num">#1</span>
+    <input id="popoverInput" type="text" placeholder="输入该区域的修改需求（如：移除、替换文字或物体...）" />
+    <button id="popoverDelete" class="icon-btn del" title="删除此区域">✕</button>
+    <button id="popoverSave" class="icon-btn confirm" title="确认 (Enter)">↑</button>
+  </div>
+
+  <div id="overlay" class="overlay">
+    <div class="card">
+      <h2 id="overlayTitle">已完成</h2>
+      <p id="overlayDesc">您可以关闭此标签页。</p>
+    </div>
+  </div>
+
+  <script>
+    const state = {
+      mode: "mask",        // "mask" | "redbox"
+      tool: "box",         // "box" | "brush" | "eraser"
+      size: 40,
+      width: 0,
+      height: 0,
+      filename: "",
+      img: null,
+      actions: [],         // { id?, type: 'box'|'brush'|'eraser', start, end, points, size, comment? }
+      currentAction: null,
+      activeRegionIndex: -1,
+      pointerPos: null,
+      isDrawing: false,
+      submitted: false,
+    };
+
+    const viewCanvas = document.getElementById("viewCanvas");
+    const viewCtx = viewCanvas.getContext("2d");
+    const regionLayer = document.getElementById("regionLayer");
+
+    const maskPreviewCanvas = document.createElement("canvas");
+    const maskPreviewCtx = maskPreviewCanvas.getContext("2d");
+
+    const modeBadge = document.getElementById("modeBadge");
+    const metaInfo = document.getElementById("metaInfo");
+    const btnBox = document.getElementById("btnBox");
+    const btnBrush = document.getElementById("btnBrush");
+    const btnEraser = document.getElementById("btnEraser");
+    const sizeSlider = document.getElementById("sizeSlider");
+    const sizeVal = document.getElementById("sizeVal");
+    const sizeLabel = document.getElementById("sizeLabel");
+    const chkLockBg = document.getElementById("chkLockBg");
+    const lockWrap = document.getElementById("lockWrap");
+    const lockDivider = document.getElementById("lockDivider");
+    const chkCenter = document.getElementById("chkCenter");
+    const centerWrap = document.getElementById("centerWrap");
+    const btnUndo = document.getElementById("btnUndo");
+    const btnClear = document.getElementById("btnClear");
+    const btnCancel = document.getElementById("btnCancel");
+    const btnSubmit = document.getElementById("btnSubmit");
+    const globalPrompt = document.getElementById("globalPrompt");
+    const statusText = document.getElementById("statusText");
+    const overlay = document.getElementById("overlay");
+    const overlayTitle = document.getElementById("overlayTitle");
+    const overlayDesc = document.getElementById("overlayDesc");
+
+    const commentPopover = document.getElementById("commentPopover");
+    const popoverNum = document.getElementById("popoverNum");
+    const popoverInput = document.getElementById("popoverInput");
+    const popoverSave = document.getElementById("popoverSave");
+    const popoverDelete = document.getElementById("popoverDelete");
+
+    function getBoxActions() {
+      return state.actions
+        .map((a, idx) => ({ action: a, index: idx }))
+        .filter((item) => item.action.type === "box");
+    }
+
+    function assignRegionNumbers() {
+      let n = 1;
+      for (const act of state.actions) {
+        if (act.type === "box") {
+          act.regionId = n++;
+        }
+      }
+    }
+
+    function normalizeBox(p0, p1) {
+      return {
+        x: Math.min(p0.x, p1.x),
+        y: Math.min(p0.y, p1.y),
+        w: Math.abs(p1.x - p0.x),
+        h: Math.abs(p1.y - p0.y),
+      };
+    }
+
+    function setTool(tool) {
+      if (tool === "eraser" && state.mode !== "mask") return;
+      state.tool = tool;
+      btnBox.classList.toggle("active", tool === "box");
+      btnBrush.classList.toggle("active", tool === "brush");
+      btnEraser.classList.toggle("active", tool === "eraser");
+      if (tool !== "box") closePopover();
+      render();
+    }
+
+    function updateButtons() {
+      const hasActions = state.actions.length > 0;
+      btnUndo.disabled = !hasActions || state.submitted;
+      btnClear.disabled = !hasActions || state.submitted;
+      btnSubmit.disabled = !hasActions || state.submitted;
+
+      const boxes = getBoxActions();
+      const annotatedCount = boxes.filter((b) => (b.action.comment || "").trim().length > 0).length;
+      if (!hasActions) {
+        statusText.textContent = state.mode === "mask"
+          ? "拖拽拉框添加区域批注（#1, #2...），或切换画笔涂抹选区；底部可修改全局描述"
+          : "请用红框圈出需要抠出的目标对象；底部可调整目标描述";
+      } else if (state.mode === "mask") {
+        const lockLabel = chkLockBg.checked ? "Hard Mask 锁定未选区" : "全局视觉标注模式";
+        statusText.textContent = `已选 ${state.actions.length} 处（${boxes.length} 个区域框，${annotatedCount} 条批注）· ${lockLabel} · ${state.width}×${state.height}`;
+      } else {
+        statusText.textContent = `已标注 ${state.actions.length} 个红框 · 导出分辨率 ${state.width}×${state.height}`;
+      }
+    }
+
+    function showOverlay(title, desc, isOk = true) {
+      overlayTitle.innerHTML = `<span class="status-dot ${isOk ? "status-ok" : "status-err"}"></span>${title}`;
+      overlayDesc.textContent = desc;
+      overlay.classList.add("visible");
+    }
+
+    function getCanvasPoint(evt) {
+      const rect = viewCanvas.getBoundingClientRect();
+      const scaleX = viewCanvas.width / rect.width;
+      const scaleY = viewCanvas.height / rect.height;
+      return {
+        x: Math.max(0, Math.min(viewCanvas.width, (evt.clientX - rect.left) * scaleX)),
+        y: Math.max(0, Math.min(viewCanvas.height, (evt.clientY - rect.top) * scaleY)),
+      };
+    }
+
+    function openPopoverForIndex(actionIdx) {
+      if (state.mode !== "mask" || actionIdx < 0 || actionIdx >= state.actions.length) return;
+      const act = state.actions[actionIdx];
+      if (!act || act.type !== "box") return;
+
+      assignRegionNumbers();
+      state.activeRegionIndex = actionIdx;
+      popoverNum.textContent = `#${act.regionId}`;
+      popoverInput.value = act.comment || "";
+
+      const b = normalizeBox(act.start, act.end);
+      const rect = viewCanvas.getBoundingClientRect();
+      const sx = rect.width / viewCanvas.width;
+      const sy = rect.height / viewCanvas.height;
+
+      const anchorX = rect.left + (b.x + b.w) * sx;
+      const anchorY = rect.top + (b.y + b.h) * sy;
+
+      commentPopover.classList.add("visible");
+      const popRect = commentPopover.getBoundingClientRect();
+      const left = Math.max(12, Math.min(window.innerWidth - popRect.width - 12, anchorX - popRect.width + 16));
+      const top = Math.max(60, Math.min(window.innerHeight - popRect.height - 115, anchorY - 14));
+      commentPopover.style.left = `${left}px`;
+      commentPopover.style.top = `${top}px`;
+
+      popoverInput.focus();
+      render();
+    }
+
+    function closePopover(saveCurrent = true) {
+      if (saveCurrent && state.activeRegionIndex >= 0 && state.actions[state.activeRegionIndex]) {
+        state.actions[state.activeRegionIndex].comment = popoverInput.value.trim();
+      }
+      state.activeRegionIndex = -1;
+      commentPopover.classList.remove("visible");
+      updateButtons();
+      renderRegionTags();
+      render();
+    }
+
+    function renderRegionTags() {
+      regionLayer.innerHTML = "";
+      if (state.mode !== "mask" || !state.img) return;
+      assignRegionNumbers();
+
+      const rect = viewCanvas.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const sx = rect.width / viewCanvas.width;
+      const sy = rect.height / viewCanvas.height;
+
+      state.actions.forEach((act, idx) => {
+        if (act.type !== "box") return;
+        const b = normalizeBox(act.start, act.end);
+        const tag = document.createElement("div");
+        const text = (act.comment || "").trim();
+        tag.className = `region-tag${text ? "" : " empty"}`;
+        tag.style.left = `${b.x * sx}px`;
+        tag.style.top = `${Math.max(22, b.y * sy)}px`;
+        tag.innerHTML = `<span class="num">#${act.regionId}</span><span class="txt">${text || "点击添加区域需求"}</span>`;
+        tag.addEventListener("click", (e) => {
+          e.stopPropagation();
+          openPopoverForIndex(idx);
+        });
+        regionLayer.appendChild(tag);
+      });
+    }
+
+    function drawMaskAction(ctx, action) {
+      if (action.type === "box") {
+        const b = normalizeBox(action.start, action.end);
+        ctx.fillStyle = "#FFFFFF";
+        ctx.fillRect(b.x, b.y, b.w, b.h);
+      } else if (action.type === "brush" || action.type === "eraser") {
+        const pts = action.points;
+        if (!pts || pts.length === 0) return;
+        ctx.save();
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.lineWidth = action.size;
+        ctx.strokeStyle = action.type === "eraser" ? "#000000" : "#FFFFFF";
+        ctx.fillStyle = action.type === "eraser" ? "#000000" : "#FFFFFF";
+        if (pts.length === 1) {
+          ctx.beginPath();
+          ctx.arc(pts[0].x, pts[0].y, action.size / 2, 0, Math.PI * 2);
+          ctx.fill();
+        } else {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+
+    function drawNumberedBoxOnExport(ctx, action, color = "#FF0000") {
+      const b = normalizeBox(action.start, action.end);
+      const minDim = Math.min(state.width, state.height);
+      const lw = Math.max(4, Math.round(minDim * 0.007));
+
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.lineWidth = lw;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+
+      // Draw crisp badge "#N" at top-left of box so Nano Banana 3 reads region ID unambiguously
+      const label = `#${action.regionId}`;
+      const fontSize = Math.max(20, Math.round(minDim * 0.036));
+      ctx.font = `bold ${fontSize}px -apple-system, BlinkMacSystemFont, sans-serif`;
+      const tw = ctx.measureText(label).width;
+      const padX = Math.round(fontSize * 0.35);
+      const padY = Math.round(fontSize * 0.22);
+      const bw = tw + padX * 2;
+      const bh = fontSize + padY * 2;
+      const bx = Math.max(0, Math.min(state.width - bw, b.x));
+      const by = b.y - bh >= 0 ? b.y - bh : b.y;
+
+      ctx.fillStyle = color;
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.fillStyle = "#FFFFFF";
+      ctx.textBaseline = "top";
+      ctx.fillText(label, bx + padX, by + padY);
+      ctx.restore();
+    }
+
+    function drawRedboxAction(ctx, action) {
+      ctx.save();
+      ctx.strokeStyle = "#FF0000";
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+      ctx.lineWidth = action.size;
+
+      if (action.type === "box") {
+        const b = normalizeBox(action.start, action.end);
+        ctx.strokeRect(b.x, b.y, b.w, b.h);
+      } else if (action.type === "brush") {
+        const pts = action.points;
+        if (pts && pts.length > 0) {
+          ctx.beginPath();
+          ctx.moveTo(pts[0].x, pts[0].y);
+          for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y);
+          ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
+    function render() {
+      if (!state.img) return;
+      const w = state.width;
+      const h = state.height;
+
+      viewCtx.clearRect(0, 0, w, h);
+      viewCtx.drawImage(state.img, 0, 0, w, h);
+
+      const allActions = state.currentAction
+        ? [...state.actions, state.currentAction]
+        : state.actions;
+
+      if (state.mode === "mask") {
+        // 1. Render brush strokes as translucent crimson mask overlay
+        const brushActions = allActions.filter((a) => a.type === "brush" || a.type === "eraser");
+        if (brushActions.length > 0) {
+          maskPreviewCtx.clearRect(0, 0, w, h);
+          maskPreviewCtx.fillStyle = "#000000";
+          maskPreviewCtx.fillRect(0, 0, w, h);
+          for (const act of brushActions) drawMaskAction(maskPreviewCtx, act);
+          const src = maskPreviewCtx.getImageData(0, 0, w, h);
+          const data = src.data;
+          for (let i = 0; i < data.length; i += 4) {
+            if (data[i] > 127) {
+              data[i] = 255; data[i + 1] = 64; data[i + 2] = 64; data[i + 3] = 130;
+            } else {
+              data[i + 3] = 0;
+            }
+          }
+          maskPreviewCtx.putImageData(src, 0, 0);
+          viewCtx.drawImage(maskPreviewCanvas, 0, 0);
+        }
+
+        // 2. Render Codex-style dashed blue annotation boxes
+        const minDim = Math.min(w, h);
+        const dash = Math.max(6, Math.round(minDim * 0.012));
+        const lw = Math.max(2, Math.round(minDim * 0.004));
+
+        allActions.forEach((act, idx) => {
+          if (act.type !== "box") return;
+          const b = normalizeBox(act.start, act.end);
+          const isActive = idx === state.activeRegionIndex;
+          viewCtx.save();
+          viewCtx.fillStyle = isActive ? "rgba(37, 99, 235, 0.18)" : "rgba(37, 99, 235, 0.10)";
+          viewCtx.fillRect(b.x, b.y, b.w, b.h);
+          viewCtx.strokeStyle = isActive ? "#60a5fa" : "#2563eb";
+          viewCtx.lineWidth = lw;
+          viewCtx.setLineDash([dash, Math.round(dash * 0.65)]);
+          viewCtx.strokeRect(b.x, b.y, b.w, b.h);
+          viewCtx.restore();
+        });
+      } else {
+        for (const act of allActions) drawRedboxAction(viewCtx, act);
+      }
+
+      // Brush cursor preview
+      if (state.pointerPos && (state.tool === "brush" || state.tool === "eraser")) {
+        viewCtx.save();
+        viewCtx.beginPath();
+        viewCtx.arc(state.pointerPos.x, state.pointerPos.y, state.size / 2, 0, Math.PI * 2);
+        viewCtx.lineWidth = Math.max(2, Math.min(w, h) * 0.0025);
+        viewCtx.strokeStyle = state.tool === "eraser" ? "#38bdf8" : "#f5c542";
+        viewCtx.stroke();
+        viewCtx.restore();
+      }
+    }
+
+    function exportPayloads() {
+      const w = state.width;
+      const h = state.height;
+      assignRegionNumbers();
+
+      // Primary 1:1 export (mask.png in mask mode, marked.png in redbox mode)
+      const primaryCanvas = document.createElement("canvas");
+      primaryCanvas.width = w;
+      primaryCanvas.height = h;
+      const pCtx = primaryCanvas.getContext("2d");
+
+      let whitePixels = 0;
+      if (state.mode === "mask") {
+        pCtx.fillStyle = "#000000";
+        pCtx.fillRect(0, 0, w, h);
+        for (const act of state.actions) drawMaskAction(pCtx, act);
+        const imgData = pCtx.getImageData(0, 0, w, h);
+        const d = imgData.data;
+        for (let i = 0; i < d.length; i += 4) {
+          const v = d[i] > 127 ? 255 : 0;
+          if (v === 255) whitePixels++;
+          d[i] = v; d[i + 1] = v; d[i + 2] = v; d[i + 3] = 255;
+        }
+        pCtx.putImageData(imgData, 0, 0);
+      } else {
+        pCtx.drawImage(state.img, 0, 0, w, h);
+        for (const act of state.actions) drawRedboxAction(pCtx, act);
+      }
+
+      if (state.mode === "mask" && chkLockBg.checked && whitePixels === 0) {
+        throw new Error("Hard Mask 模式至少需要 1 个白色选区像素（请先拉框或涂抹非空区域）");
+      }
+
+      // Export 1:1 numbered annotation guide (annotated.png) ONLY when Hard Mask lock is unchecked (Visual Prompting mode)
+      const boxes = getBoxActions();
+      const needsAnnotatedGuide = state.mode === "mask" && !chkLockBg.checked && boxes.length > 0;
+
+      let annotatedDataUrl = null;
+      if (needsAnnotatedGuide) {
+        const annCanvas = document.createElement("canvas");
+        annCanvas.width = w;
+        annCanvas.height = h;
+        const aCtx = annCanvas.getContext("2d");
+        aCtx.drawImage(state.img, 0, 0, w, h);
+        for (const item of boxes) {
+          drawNumberedBoxOnExport(aCtx, item.action, "#FF0000");
+        }
+        annotatedDataUrl = annCanvas.toDataURL("image/png");
+      }
+
+      const regions = boxes.map((item) => {
+        const b = normalizeBox(item.action.start, item.action.end);
+        return {
+          id: item.action.regionId,
+          bbox: [Math.round(b.x), Math.round(b.y), Math.round(b.x + b.w), Math.round(b.y + b.h)],
+          comment: (item.action.comment || "").trim(),
+        };
+      });
+
+      return {
+        image_base64: primaryCanvas.toDataURL("image/png"),
+        annotated_base64: annotatedDataUrl,
+        global_prompt: globalPrompt.value.trim(),
+        lock_background: state.mode === "mask" ? chkLockBg.checked : true,
+        center: state.mode === "redbox" ? chkCenter.checked : false,
+        regions,
+        mode: state.mode,
+        width: w,
+        height: h,
+        action_count: state.actions.length,
+      };
+    }
+
+    // Pointer events
+    viewCanvas.addEventListener("pointerdown", (e) => {
+      if (state.submitted || !state.img) return;
+      if (state.activeRegionIndex >= 0) closePopover(true);
+
+      viewCanvas.setPointerCapture(e.pointerId);
+      const pt = getCanvasPoint(e);
+      state.isDrawing = true;
+      state.pointerPos = pt;
+
+      if (state.tool === "box") {
+        state.currentAction = { type: "box", start: pt, end: pt, size: state.size, comment: "" };
+      } else {
+        state.currentAction = { type: state.tool, points: [pt], size: state.size };
+      }
+      render();
+    });
+
+    viewCanvas.addEventListener("pointermove", (e) => {
+      if (!state.img) return;
+      const pt = getCanvasPoint(e);
+      state.pointerPos = pt;
+      if (state.isDrawing && state.currentAction) {
+        if (state.currentAction.type === "box") {
+          state.currentAction.end = pt;
+        } else {
+          state.currentAction.points.push(pt);
+        }
+      }
+      render();
+    });
+
+    function finishStroke() {
+      if (!state.isDrawing || !state.currentAction) return;
+      state.isDrawing = false;
+      const act = state.currentAction;
+      state.currentAction = null;
+
+      let newBoxIdx = -1;
+      if (act.type === "box") {
+        const b = normalizeBox(act.start, act.end);
+        if (b.w >= 6 && b.h >= 6) {
+          state.actions.push(act);
+          newBoxIdx = state.actions.length - 1;
+        }
+      } else {
+        state.actions.push(act);
+      }
+
+      assignRegionNumbers();
+      updateButtons();
+      renderRegionTags();
+      render();
+
+      // Codex-style: immediately pop open the comment capsule for the newly drawn box
+      if (state.mode === "mask" && newBoxIdx >= 0) {
+        openPopoverForIndex(newBoxIdx);
+      }
+    }
+
+    viewCanvas.addEventListener("pointerup", finishStroke);
+    viewCanvas.addEventListener("pointercancel", finishStroke);
+    viewCanvas.addEventListener("pointerleave", () => {
+      state.pointerPos = null;
+      if (!state.isDrawing) render();
+    });
+
+    // Popover controls
+    popoverSave.addEventListener("click", () => closePopover(true));
+    popoverDelete.addEventListener("click", () => {
+      if (state.activeRegionIndex >= 0) {
+        state.actions.splice(state.activeRegionIndex, 1);
+        closePopover(false);
+      }
+    });
+    popoverInput.addEventListener("keydown", (e) => {
+      if (e.key === "Enter") {
+        e.preventDefault();
+        closePopover(true);
+      } else if (e.key === "Escape") {
+        e.preventDefault();
+        closePopover(true);
+      }
+    });
+
+    // Toolbar controls
+    btnBox.addEventListener("click", () => setTool("box"));
+    btnBrush.addEventListener("click", () => setTool("brush"));
+    btnEraser.addEventListener("click", () => setTool("eraser"));
+    chkLockBg.addEventListener("change", updateButtons);
+
+    sizeSlider.addEventListener("input", () => {
+      state.size = Number(sizeSlider.value);
+      sizeVal.textContent = `${state.size}px`;
+      render();
+    });
+
+    btnUndo.addEventListener("click", () => {
+      if (state.actions.length === 0 || state.submitted) return;
+      closePopover(false);
+      state.actions.pop();
+      assignRegionNumbers();
+      updateButtons();
+      renderRegionTags();
+      render();
+    });
+
+    btnClear.addEventListener("click", () => {
+      if (state.actions.length === 0 || state.submitted) return;
+      closePopover(false);
+      state.actions = [];
+      updateButtons();
+      renderRegionTags();
+      render();
+    });
+
+    function tryAutoCloseWindow() {
+      try {
+        window.open("", "_self");
+        window.close();
+      } catch (_) {}
+      setTimeout(() => {
+        try { window.close(); } catch (_) {}
+      }, 180);
+    }
+
+    async function handleSubmit() {
+      if (state.submitted || state.actions.length === 0) return;
+      closePopover(true);
+      state.submitted = true;
+      updateButtons();
+      btnCancel.disabled = true;
+      statusText.textContent = "正在按原图 1:1 分辨率导出选区与标注并回传至 CLI...";
+
+      try {
+        const body = exportPayloads();
+        const res = await fetch("/submit", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(body),
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        document.title = "✓ 已提交 — 可关闭";
+        showOverlay(
+          "标注已提交，页面将自动关闭",
+          `已按原图 1:1 分辨率 (${state.width} × ${state.height}) 回传至 CLI。若浏览器拦截自动关闭，可手动关闭此标签页。`,
+          true
+        );
+        tryAutoCloseWindow();
+      } catch (err) {
+        state.submitted = false;
+        btnCancel.disabled = false;
+        updateButtons();
+        statusText.textContent = `提交失败：${err.message}`;
+      }
+    }
+
+    async function handleCancel() {
+      if (state.submitted) return;
+      state.submitted = true;
+      updateButtons();
+      btnCancel.disabled = true;
+      try { await fetch("/cancel", { method: "POST" }); } catch (_) {}
+      document.title = "已取消 — 可关闭";
+      showOverlay("已取消标注，页面将自动关闭", "本地服务已关闭。若浏览器未自动关闭，可手动关闭此标签页。", false);
+      tryAutoCloseWindow();
+    }
+
+    btnSubmit.addEventListener("click", handleSubmit);
+    btnCancel.addEventListener("click", handleCancel);
+
+    window.addEventListener("resize", () => {
+      renderRegionTags();
+      if (state.activeRegionIndex >= 0) openPopoverForIndex(state.activeRegionIndex);
+    });
+
+    // Keyboard shortcuts (ignore while typing in inputs)
+    window.addEventListener("keydown", (e) => {
+      if (state.submitted) return;
+      const inInput = ["INPUT", "TEXTAREA"].includes(document.activeElement?.tagName || "");
+
+      if ((e.metaKey || e.ctrlKey) && e.key === "Enter" && state.actions.length > 0) {
+        e.preventDefault();
+        handleSubmit();
+        return;
+      }
+      if (inInput) return;
+
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") {
+        e.preventDefault();
+        btnUndo.click();
+      } else if (e.key.toLowerCase() === "b") {
+        setTool("box");
+      } else if (e.key.toLowerCase() === "p") {
+        setTool("brush");
+      } else if (e.key.toLowerCase() === "e" && state.mode === "mask") {
+        setTool("eraser");
+      }
+    });
+
+    async function init() {
+      try {
+        const cfgRes = await fetch("/config");
+        const cfg = await cfgRes.json();
+        state.mode = cfg.mode === "redbox" ? "redbox" : "mask";
+        state.filename = cfg.filename || "image";
+
+        // Pre-fill bottom global description bar with user's first-turn prompt!
+        if (cfg.prompt) {
+          globalPrompt.value = cfg.prompt;
+        }
+
+        if (state.mode === "mask") {
+          modeBadge.textContent = "多区域标注 · Hard Mask";
+          modeBadge.className = "badge badge-mask";
+          btnEraser.style.display = "inline-flex";
+          lockWrap.style.display = "inline-flex";
+          lockDivider.style.display = "block";
+          centerWrap.style.display = "none";
+          sizeLabel.textContent = "画笔粗细";
+        } else {
+          modeBadge.textContent = "双图红框抠图模式";
+          modeBadge.className = "badge badge-redbox";
+          btnEraser.style.display = "none";
+          lockWrap.style.display = "none";
+          lockDivider.style.display = "block";
+          centerWrap.style.display = "inline-flex";
+          chkCenter.checked = Boolean(cfg.center);
+          sizeLabel.textContent = "红框线宽";
+          globalPrompt.placeholder = "目标对象描述（例如：画面中间的红色陶瓷杯...）";
+        }
+
+        const img = new Image();
+        img.onload = () => {
+          state.img = img;
+          state.width = img.naturalWidth;
+          state.height = img.naturalHeight;
+
+          viewCanvas.width = state.width;
+          viewCanvas.height = state.height;
+          maskPreviewCanvas.width = state.width;
+          maskPreviewCanvas.height = state.height;
+
+          const minDim = Math.min(state.width, state.height);
+          if (state.mode === "mask") {
+            const defSize = Math.max(12, Math.round(minDim * 0.045));
+            sizeSlider.min = String(Math.max(4, Math.round(minDim * 0.005)));
+            sizeSlider.max = String(Math.max(80, Math.round(minDim * 0.25)));
+            sizeSlider.value = String(defSize);
+            state.size = defSize;
+            // Default to Codex-style box annotation tool in mask mode
+            setTool("box");
+          } else {
+            const defSize = Math.max(4, Math.round(minDim * 0.008));
+            sizeSlider.min = "2";
+            sizeSlider.max = String(Math.max(30, Math.round(minDim * 0.04)));
+            sizeSlider.value = String(defSize);
+            state.size = defSize;
+            setTool("box");
+          }
+          sizeVal.textContent = `${state.size}px`;
+          metaInfo.innerHTML = `<strong>${state.filename}</strong> · ${state.width} × ${state.height} px`;
+          updateButtons();
+          render();
+        };
+        img.onerror = () => { statusText.textContent = "加载原图失败"; };
+        img.src = "/image";
+      } catch (err) {
+        statusText.textContent = `初始化失败：${err.message}`;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
